@@ -18,7 +18,9 @@ credential takes nasc's open (dual-accept) path.
 
 `NascClient`: `createSession` · `listSessions` · `attach` (event stream) · `prompt` · `decide` ·
 `interrupt` · `renameSession` · `deleteSession` / `deleteSessions` (several over one connection) ·
-`registerDevice`. Live feeds — `lobbyUpdates`, `fleetUpdates`, `agentUpdates` — yield
+`registerDevice`. `decide(requestID:approve:discuss:)` answers an approval three ways: approve,
+refuse, or `discuss: true` for Chat about this. It and `interrupt` throw `ChannelError.notDelivered`
+when nasc couldn't reach the agent, so the question stays open. Live feeds — `lobbyUpdates`, `fleetUpdates`, `agentUpdates` — yield
 `LiveUpdate.value` snapshots and `.lost(reason)` when the socket drops, and reconnect on their own
 (backoff 1 → 30 s). Transport: Phoenix channels over `URLSessionWebSocketTask`
 (`PhoenixChannel`/`PhoenixFrame`, harvested from RelayKit, adapted to nasc's `/client`): joins and
@@ -28,7 +30,9 @@ calls time out, and a heartbeat that goes unanswered while nothing else arrives 
 failure rather than reading it as "none").
 
 Models: `SessionSummary` (with a live `runState`), `NascEvent` (a `tool_call` carries the agent's
-`narration`), `Approval` (a parsed `input_requested` — tool/reason/severity/`expires_at`), and
+`narration`; a `waiting` event carries why the run's model call is slow and `waitedMs`, and is never
+persisted), `Approval` (a parsed `input_requested` — tool/reason/severity/`expires_at`, whether Chat
+about this is offered (`discuss`) and the model's cleaned `suggestions`, two at most), and
 `EditDiff` (an edit tool's result parsed into a renderable `+`/`-` diff). `Conversation.items` projects
 a session's events into what a person reads — user and agent messages, notices, and the work between
 them folded into counted `Steps`.
